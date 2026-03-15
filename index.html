@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bedtime Values Story Creator 🌙</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js" defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { font-family: 'Nunito', sans-serif; }
+body { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); min-height: 100vh; }
+.stars { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.star { position: absolute; background: white; border-radius: 50%; animation: twinkle 3s infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+.story-card { background: linear-gradient(145deg, #fffbeb, #fef3c7); }
+.value-chip.selected { ring: 2px; transform: scale(1.05); }
+.glow-btn { box-shadow: 0 0 20px rgba(251, 191, 36, 0.4), 0 4px 15px rgba(0,0,0,0.2); }
+.glow-btn:active { transform: scale(0.97); }
+.slide-up { animation: slideUp 0.4s ease-out; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+.fade-in { animation: fadeIn 0.5s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.story-text { line-height: 1.8; font-size: 1.15rem; }
+.illustration-container { border-radius: 16px; overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.15); }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #fbbf24; border-radius: 4px; }
+.loader { border: 4px solid rgba(255,255,255,0.2); border-top: 4px solid #fbbf24; border-radius: 50%; width: 48px; height: 48px; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.moon { position: fixed; top: 20px; right: 20px; width: 60px; height: 60px; background: radial-gradient(circle at 35% 35%, #fef3c7, #fbbf24); border-radius: 50%; box-shadow: 0 0 40px rgba(251, 191, 36, 0.5); z-index: 0; }
+.page-transition { transition: all 0.3s ease; }
+input[type="file"] { display: none; }
+.photo-upload { border: 2px dashed #d1d5db; border-radius: 12px; cursor: pointer; transition: all 0.2s; }
+.photo-upload:hover { border-color: #fbbf24; background: rgba(251, 191, 36, 0.05); }
+.schedule-day.active { background: #fbbf24; color: #1a1a2e; }
+</style>
+</head>
+<body class="text-white" x-data="app()" x-init="init()">
+
+<!-- Stars Background -->
+<div class="stars" id="stars"></div>
+<div class="moon"></div>
+
+<!-- Main Container -->
+<div class="relative z-10 max-w-lg mx-auto px-4 pb-24">
+
+<!-- Header -->
+<header class="pt-6 pb-4 text-center slide-up">
+<h1 class="text-2xl font-extrabold text-amber-300 flex items-center justify-center gap-2">
+🌙 Bedtime Values
+</h1>
+<p class="text-sm text-indigo-200 mt-1">Story Creator</p>
+</header>
+
+<!-- Navigation Tabs -->
+<nav class="flex gap-2 mb-6 overflow-x-auto pb-2" x-show="!showOnboarding">
+<button @click="currentTab = 'create'" :class="currentTab === 'create' ? 'bg-amber-400 text-indigo-900' : 'bg-white/10 text-white'" class="px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap min-h-[44px] transition-all">✨ Create</button>
+<button @click="currentTab = 'library'" :class="currentTab === 'library' ? 'bg-amber-400 text-indigo-900' : 'bg-white/10 text-white'" class="px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap min-h-[44px] transition-all">📚 Library</button>
+<button @click="currentTab = 'schedule'" :class="currentTab === 'schedule' ? 'bg-amber-400 text-indigo-900' : 'bg-white/10 text-white'" class="px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap min-h-[44px] transition-all">📅 Schedule</button>
+<button @click="currentTab = 'profile'" :class="currentTab === 'profile' ? 'bg-amber-400 text-indigo-900' : 'bg-white/10 text-white'" class="px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap min-h-[44px] transition-all">👶 Profile</button>
+</nav>
+
+<!-- ONBOARDING -->
+<div x-show="showOnboarding" class="slide-up">
+<div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 text-center">
+<div class="text-6xl mb-4">🌟</div>
+<h2 class="text-xl font-bold text-amber-300 mb-2">Welcome, wonderful parent!</h2>
+<p class="text-indigo-200 text-sm mb-6">Let's set up your little one's profile to create personalized bedtime stories filled with love and values.</p>
+
+<div class="space-y-4 text-left">
+<div>
+<label class="text-sm text-amber-200 font-bold">Child's Name 💛</label>
+<input x-model="childProfile.name" type="text" placeholder="e.g., Luna, Oliver..." class="w-full mt-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-amber-400 min-h-[44px]">
+</div>
+<div>
+<label class="text-sm text-amber-200 font-bold">Age</label>
+<select x-model="childProfile.age" class="w-full mt-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white focus:outline-none focus:border-amber-400 min-h-[44px]">
+<option value="" disabled class="text-gray-800">Select age</option>
+<option value="1" class="text-gray-800">1 year old</option>
+<option value="2" class="text-gray-800">2 years old</option>
+<option value="3" class="text-gray-800">3 years old</option>
+<option value="4" class="text-gray-800">4 years old</option>
+<option value="5" class="text-gray-800">5 years old</option>
+</select>
+</div>
+<div>
+<label class="text-sm text-amber-200 font-bold">Favorite Things 🧸</label>
+<input x-model="childProfile.favorites" type="text" placeholder="e.g., dinosaurs, butterflies, trucks..." class="w-full mt-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-amber-400 min-h-[44px]">
+</div>
+</div>
+
+<button @click="completeOnboarding()" :disabled="!childProfile.name || !childProfile.age" class="mt-6 w-full py-4 rounded-xl font-bold text-lg glow-btn min-h-[52px] transition-all" :class="childProfile.name && childProfile.age ? 'bg-amber-400 text-indigo-900' : 'bg-gray-600 text-gray-400 cursor-not-allowed'">
+Let's Begin! 🚀
+</button>
+</div>
+</div>
+
+<!-- CREATE TAB -->
+<div x-show="currentTab === 'create' && !showOnboarding" class="slide-up">
+
+<!-- Story being viewed -->
+<div x-show="viewingStory" class="fade-in">
+<button @click="viewingStory = null; generatedStory = null" class="mb-4 flex items-center gap-2 text-amber-300 font-bold min-h-[44px]">
+← Back
+</button>
+<div class="story-card rounded-2xl p-5 text-indigo-900">
+<div x-show="viewingStory" class="space-y-4">
+<h3 class="text-xl font-extrabold text-center" x-text="viewingStory?.title"></h3>
+<div class="flex flex-wrap gap-2 justify-center">
+<template x-for="v in (viewingStory?.values || [])" :key="v">
+<span class="bg-amber-400/30 text-amber-800 px-3 py-1 rounded-full text-xs font-bold" x-text="v"></span>
+</template>
+</div>
+<div x-show="viewingStory?.illustrationUrl" class="illustration-container">
+<img :src="viewingStory?.illustrationUrl" class="w-full h-48 object-cover" alt="Story illustration">
+</div>
+<div class="story-text text-indigo-800 whitespace-pre-line" x-text="viewingStory?.story"></div>
+<div class="text-center pt-2">
+<p class="text-xs text-indigo-400">🌙 Sweet dreams, <span x-text="childProfile.name"></span>! 🌙</p>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Story Creator Form -->
+<div x-show="!viewingStory && !isGenerating">
+
+<!-- Quick Create Card -->
+<div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 mb-4">
+<h2 class="text-lg font-bold text-amber-300 mb-1">✨ Create Tonight's Story</h2>
+<p class="text-xs text-indigo-200 mb-4">For <span x-text="childProfile.name || 'your little one'" class="font-bold text-amber-200"></span> · Age <span x-text="childProfile.age || '?'"></span></p>
+
+<!-- Values Selection -->
+<label class="text-sm text-amber-200 font-bold mb-2 block">Pick values to teach 💝</label>
+<div class="flex flex-wrap gap-2 mb-4">
+<template x-for="v in availableValues" :key="v.id">
+<button @click="toggleValue(v.id)" :class="selectedValues.includes(v.id) ? 'bg-amber-400 text-indigo-900 ring-2 ring-amber-300' : 'bg-white/10 text-white'" class="px-3 py-2 rounded-full text-sm font-semibold min-h-[44px] transition-all">
+<span x-text="v.emoji + ' ' + v.label"></span>
+</button>
+</template>
+</div>
+
+<!-- Today's Event -->
+<label class="text-sm text-amber-200 font-bold mb-1 block">What happened today? 📝</label>
+<p class="text-xs text-indigo-300 mb-2">Include a real event to make the story personal</p>
+<textarea x-model="todayEvent" placeholder="e.g., We visited grandma, played at the park, shared toys with a friend..." class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-amber-400 min-h-[80px] text-sm resize-none"></textarea>
+
+<!-- Photo Upload -->
+<label class="text-sm text-amber-200 font-bold mt-4 mb-1 block">Add a family photo 📸 (optional)</label>
+<label class="photo-upload flex items-center justify-center gap-2 p-4 mt-1 cursor-pointer min-h-[60px]">
+<span x-show="!uploadedPhoto" class="text-white/50 text-sm">Tap to upload a photo</span>
+<span x-show="uploadedPhoto" class="text-amber-300 text-sm">✅ Photo added!</span>
+<input type="file" accept="image/*" @change="handlePhoto($event)">
+</label>
+
+<!-- Story Theme -->
+<label class="text-sm text-amber-200 font-bold mt-4 mb-2 block">Story mood 🎭</label>
+<div class="flex gap-2">
+<template x-for="m in moods" :key="m.id">
+<button @click="selectedMood = m.id" :class="selectedMood === m.id ? 'bg-amber-400 text-indigo-900 ring-2 ring-amber-300' : 'bg-white/10 text-white'" class="flex-1 py-2 rounded-xl text-center text-sm font-semibold min-h-[44px] transition-all">
+<span x-text="m.emoji"></span><br>
+<span class="text-xs" x-text="m.label"></span>
+</button>
+</template>
+</div>
+</div>
+
+<!-- Generate Button -->
+<button @click="generateStory()" :disabled="selectedValues.length === 0" class="w-full py-4 rounded-2xl font-bold text-lg glow-btn min-h-[56px] transition-all mb-4" :class="selectedValues.length > 0 ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-indigo-900' : 'bg-gray-600 text-gray-400 cursor-not-allowed'">
+🌙 Generate Bedtime Story
+</button>
+
+<!-- Recent Stories Quick Access -->
+<div x-show="stories.length > 0" class="mb-4">
+<h3 class="text-sm font-bold text-amber-200 mb-2">Recent Stories</h3>
+<div class="space-y-2">
+<template x-for="(s, i) in stories.slice(0, 3)" :key="s.id">
+<button @click="viewingStory = s" class="w-full text-left bg-white/5 rounded-xl p-3 flex items-center gap-3 min-h-[52px] hover:bg-white/10 transition-all">
+<span class="text-2xl" x-text="s.values[0] ? availableValues.find(v => v.id === s.values[0])?.emoji : '📖'"></span>
+<div class="flex-1 min-w-0">
+<p class="text-sm font-bold text-white truncate" x-text="s.title"></p>
+<p class="text-xs text-indigo-300" x-text="new Date(s.createdAt).toLocaleDateString()"></p>
+</div>
+<span class="text-amber-300">→</span>
+</button>
+</template>
+</div>
+</div>
+</div>
+
+<!-- Loading State -->
+<div x-show="isGenerating" class="text-center py-16 fade-in">
+<div class="loader mx-auto mb-6"></div>
+<h3 class="text-lg font-bold text-amber-300 mb-2" x-text="loadingMessage"></h3>
+<p class="text-sm text-indigo-200">Creating a magical story for <span x-text="childProfile.name" class="font-bold"></span>...</p>
+<div class="mt-4 flex justify-center gap-1">
+<span class="inline-block w-2 h-2 bg-amber-400 rounded-full animate-bounce" style="animation-delay: 0s"></span>
+<span class="inline-block w-2 h-2 bg-amber-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></span>
+<span class="inline-block w-2 h-2 bg-amber-400 rounded-full animate-bounce" style="animation-delay: 0.4s"></span>
+</div>
+</div>
+</div>
+
+<!-- LIBRARY TAB -->
+<div x-show="currentTab === 'library' && !showOnboarding" class="slide-up">
+<div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 mb-4">
+<h2 class="text-lg font-bold text-amber-300 mb-1">📚 Story Library</h2>
+<p class="text-xs text-indigo-200 mb-4"><span x-text="stories.length"></span> stories created for <span x-text="childProfile.name || 'your little one'" class="font-bold text-amber-200"></span></p>
+
+<!-- Filter by value -->
+<div class="flex flex-wrap gap-2 mb-4">
+<button @click="libraryFilter = null" :class="!libraryFilter ? 'bg-amber-400 text-indigo-900' : 'bg-white/10 text-white'" class="px-3 py-1 rounded-full text-xs font-bold min-h-[36px]">All</button>
+<template x-for="v in availableValues" :key="'filter-'+v.id">
+<button @click="libraryFilter = libraryFilter === v.id ? null : v.id" :class="libraryFilter === v.id ? 'bg-amber-400 text-indigo-900' : 'bg-white/10 text-white'" class="px-3 py-1 rounded-full text-xs font-bold min-h-[36px]">
+<span x-text="v.emoji + ' ' + v.label"></span>
+</button>
+</template>
+</div>
+</div>
+
+<div x-show="filteredStories().length === 0" class="text-center py-12">
+<div class="text-5xl mb-3">📖</div>
+<p class="text-indigo-200">No stories yet. Create your first one!</p>
+</div>
+
+<div class="space-y-3">
+<template x-for="s in filteredStories()" :key="s.id">
+<div class="story-card rounded-2xl p-4 text-indigo-900 fade-in">
+<div class="flex items-start gap-3">
+<div x-show="s.illustrationUrl" class="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
+<img :src="s.illustrationUrl" class="w-full h-full object-cover" alt="">
+</div>
+<div x-show="!s.illustrationUrl" class="w-16 h-16 rounded-lg bg-amber-200 flex items-center justify-center flex-shrink-0 text-2xl">🌙</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-bold text-sm truncate" x-text="s.title"></h3>
+<div class="flex flex-wrap gap-1 mt-1">
+<template x-for="v in s.values" :key="v">
+<span class="bg-amber-400/30 text-amber-800 px-2 py-0.5 rounded-full text-[10px] font-bold" x-text="availableValues.find(av => av.id === v)?.label || v"></span>
+</template>
+</div>
+<p class="text-xs text-indigo-400 mt-1" x-text="new Date(s.createdAt).toLocaleDateString()"></p>
+</div>
+</div>
+<div class="flex gap-2 mt-3">
+<button @click="viewingStory = s; currentTab = 'create'" class="flex-1 bg-indigo-900 text-amber-300 py-2 rounded-xl text-sm font-bold min-h-[44px]">📖 Read</button>
+<button @click="deleteStory(s.id)" class="bg-red-100 text-red-600 px-4 py-2 rounded-xl text-sm font-bold min-h-[44px]">🗑️</button>
+</div>
+</div>
+</template>
+</div>
+</div>
+
+<!-- SCHEDULE TAB -->
+<div x-show="currentTab === 'schedule' && !showOnboarding" class="slide-up">
+<div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 mb-4">
+<h2 class="text-lg font-bold text-amber-300 mb-1">📅 Value Schedule</h2>
+<p class="text-xs text-indigo-200 mb-4">Plan which values to focus on each day this week</p>
+
+<div class="space-y-3">
+<template x-for="(day, i) in weekDays" :key="day">
+<div class="bg-white/5 rounded-xl p-3">
+<div class="flex items-center justify-between mb-2">
+<span class="text-sm font-bold text-white" x-text="day"></span>
+<span x-show="schedule[day]" class="text-xs text-amber-300" x-text="availableValues.find(v => v.id === schedule[day])?.emoji + ' ' + (availableValues.find(v => v.id === schedule[day])?.label || '')"></span>
+</div>
+<div class="flex flex-wrap gap-1">
+<template x-for="v in availableValues" :key="day+'-'+v.id">
+<button @click="setSchedule(day, v.id)" :class="schedule[day] === v.id ? 'bg-amber-400 text-indigo-900' : 'bg-white/10 text-white/60'" class="px-2 py-1 rounded-lg text-xs font-semibold min-h-[32px] transition-all">
+<span x-text="v.emoji"></span>
+</button>
+</template>
+</div>
+</div>
+</template>
+</div>
+
+<div x-show="getTodayValue()" class="mt-4 bg-amber-400/20 rounded-xl p-4 text-center">
+<p class="text-sm text-amber-200">Tonight's focus value:</p>
+<p class="text-2xl font-bold text-amber-300 mt-1" x-text="(availableValues.find(v => v.id === getTodayValue())?.emoji || '') + ' ' + (availableValues.find(v => v.id === getTodayValue())?.label || '')"></p>
+<button @click="useScheduledValue()" class="mt-3 bg-amber-400 text-indigo-900 px-6 py-2 rounded-xl text-sm font-bold min-h-[44px]">
+Create Story with This Value ✨
+</button>
+</div>
+</div>
+
+<!-- Value Progress -->
+<div class="bg-white/10 backdrop-blur-md rounded-2xl p-5">
+<h3 class="text-sm font-bold text-amber-300 mb-3">📊 Value Coverage (Last 30 Days)</h3>
+<div class="space-y-2">
+<template x-for="v in availableValues" :key="'prog-'+v.id">
+<div>
+<div class="flex justify-between text-xs mb-1">
+<span class="text-white" x-text="v.emoji + ' ' + v.label"></span>
+<span class="text-amber-300" x-text="getValueCount(v.id) + ' stories'"></span>
+</div>
+<div class="w-full bg-white/10 rounded-full h-2">
+<div class="bg-amber-400 h-2 rounded-full transition-all" :style="'width:' + Math.min(getValueCount(v.id) * 20, 100) + '%'"></div>
+</div>
+</div>
+</template>
+</div>
+</div>
+</div>
+
+<!-- PROFILE TAB -->
+<div x-show="currentTab === 'profile' && !showOnboarding" class="slide-up">
+<div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 mb-4">
+<div class="text-center mb-4">
+<div class="text-5xl mb-2">👶</div>
+<h2 class="text-lg font-bold text-amber-300" x-text="childProfile.name + '\\'s Profile'"></h2>
+</div>
+
+<div class="space-y-4">
+<div>
+<label class="text-sm text-amber-200 font-bold">Child's Name</label>
+<input x-model="childProfile.name" @change="saveProfile()" type="text" class="w-full mt-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white focus:outline-none focus:border-amber-400 min-h-[44px]">
+</div>
+<div>
+<label class="text-sm text-amber-200 font-bold">Age</label>
+<select x-model="childProfile.age" @change="saveProfile()" class="w-full mt-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white focus:outline-none focus:border-amber-400 min-h-[44px]">
+<option value="1" class="text-gray-800">1 year old</option>
+<option value="2" class="text-gray-800">2 years old</option>
+<option value="3" class="text-gray-800">3 years old</option>
+<option value="4" class="text-gray-800">4 years old</option>
+<option value="5" class="text-gray-800">5 years old</option>
+</select>
+</div>
+<div>
+<label class="text-sm text-amber-200 font-bold">Favorite Things</label>
+<input x-model="childProfile.favorites" @change="saveProfile()" type="text" placeholder="dinosaurs, butterflies, trucks..." class="w-full mt-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-amber-400 min-h-[44px]">
+</div>
+<div>
+<label class="text-sm text-amber-200 font-bold">Family Members</label>
+<input x-model="childProfile.family" @change="saveProfile()" type="text" placeholder="Mama, Dada, big sister Emma, dog Buddy..." class="w-full mt-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-amber-400 min-h-[44px]">
+</div>
+</div>
+</div>
+
+<!-- Stats -->
+<div class="bg-white/10 backdrop-blur-md rounded-2xl p-5 mb-4">
+<h3 class="text-sm font-bold text-amber-300 mb-3">✨ Story Stats</h3>
+<div class="grid grid-cols-2 gap-3">
+<div class="bg-white/5 rounded-xl p-3 text-center">
+<p class="text-2xl font-bold text-amber-300" x-text="stories.length"></p>
+<p class="text-xs text-indigo-200">Total Stories</p>
+</div>
+<div class="bg-white/5 rounded-xl p-3 text-center">
+<p class="text-2xl font-bold text-amber-300" x-text="uniqueValues()"></p>
+<p class="text-xs text-indigo-200">Values Covered</p>
+</div>
+<div class="bg-white/5 rounded-xl p-3 text-center">
+<p class="text-2xl font-bold text-amber-300" x-text="streakDays()"></p>
+<p class="text-xs text-indigo-200">Day Streak 🔥</p>
+</div>
+<div class="bg-white/5 rounded-xl p-3 text-center">
+<p class="text-2xl font-bold text-amber-300" x-text="topValue()"></p>
+<p class="text-xs text-indigo-200">Top Value</p>
+</div>
+</div>
+</div>
+
+<button @click="resetApp()" class="w-full bg-red-500/20 text-red-300 py-3 rounded-xl text-sm font-bold min-h-[44px]">
+Reset All Data
+</button>
+</div>
+
+<!-- Error Toast -->
+<div x-show="errorMessage" x-transition class="fixed bottom-20 left-4 right-4 max-w-lg mx-auto bg-red-500/90 backdrop-blur-md text-white px-4 py-3 rounded-xl text-sm z-50">
+<p x-text="errorMessage"></p>
+<button @click="errorMessage = ''" class="absolute top-2 right-3 text-white/70">✕</button>
+</div>
+
+<!-- Success Toast -->
+<div x-show="successMessage" x-transition class="fixed bottom-20 left-4 right-4 max-w-lg mx-auto bg-green-500/90 backdrop-blur-md text-white px-4 py-3 rounded-xl text-sm z-50">
+<p x-text="successMessage"></p>
+</div>
+
+</div>
+
+<script>
+// Global AI tracking variables
+window.aiTotalInputTokens = 0;
+window.aiTotalOutputTokens = 0;
+window.aiTotalTime = 0;
+window.aiTimeByAlias = {};
+
+function app() {
+return {
+currentTab: 'create',
+showOnboarding: false,
+isGenerating: false,
+loadingMessage: 'Weaving a magical tale...',
+errorMessage: '',
+successMessage: '',
+viewingStory: null,
+generatedStory: null,
+libraryFilter: null,
+
+childProfile: {
+name: '',
+age: '',
+favorites: '',
+family: ''
+},
+
+selectedValues: [],
+todayEvent: '',
+uploadedPhoto: null,
+selectedMood: 'gentle',
+stories: [],
+schedule: {},
+
+weekDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+
+availableValues: [
+{ id: 'kindness', label: 'Kindness', emoji: '💕' },
+{ id: 'sharing', label: 'Sharing', emoji: '🤝' },
+{ id: 'gratitude', label: 'Gratitude', emoji: '🙏' },
+{ id: 'courage', label: 'Courage', emoji: '🦁' },
+{ id: 'honesty', label: 'Honesty', emoji: '⭐' },
+{ id: 'patience', label: 'Patience', emoji: '🐢' },
+{ id: 'respect', label: 'Respect', emoji: '🌸' },
+{ id: 'empathy', label: 'Empathy', emoji: '🫂' },
+{ id: 'responsibility', label: 'Responsibility', emoji: '🌱' },
+{ id: 'creativity', label: 'Creativity', emoji: '🎨' }
+],
+
+moods: [
+{ id: 'gentle', label: 'Gentle', emoji: '☁️' },
+{ id: 'adventure', label: 'Adventure', emoji: '🗺️' },
+{ id: 'funny', label: 'Funny', emoji: '😄' },
+{ id: 'magical', label: 'Magical', emoji: '✨' }
+],
+
+init() {
+// Create stars
+this.createStars();
+
+// Load from localStorage
+const profile = localStorage.getItem('bvsc_profile');
+if (profile) {
+this.childProfile = JSON.parse(profile);
+} else {
+this.showOnboarding = true;
+}
+
+const stories = localStorage.getItem('bvsc_stories');
+if (stories) this.stories = JSON.parse(stories);
+
+const schedule = localStorage.getItem('bvsc_schedule');
+if (schedule) this.schedule = JSON.parse(schedule);
+},
+
+createStars() {
+const container = document.getElementById('stars');
+for (let i = 0; i < 50; i++) {
+const star = document.createElement('div');
+star.className = 'star';
+const size = Math.random() * 3 + 1;
+star.style.width = size + 'px';
+star.style.height = size + 'px';
+star.style.left = Math.random() * 100 + '%';
+star.style.top = Math.random() * 100 + '%';
+star.style.animationDelay = Math.random() * 3 + 's';
+star.style.animationDuration = (Math.random() * 3 + 2) + 's';
+container.appendChild(star);
+}
+},
+
+completeOnboarding() {
+if (!this.childProfile.name || !this.childProfile.age) return;
+this.showOnboarding = false;
+this.saveProfile();
+this.showSuccess(`Welcome! Let's create amazing stories for ${this.childProfile.name}! 🌟`);
+},
+
+saveProfile() {
+localStorage.setItem('bvsc_profile', JSON.stringify(this.childProfile));
+},
+
+saveStories() {
+localStorage.setItem('bvsc_stories', JSON.stringify(this.stories));
+},
+
+toggleValue(id) {
+const idx = this.selectedValues.indexOf(id);
+if (idx > -1) {
+this.selectedValues.splice(idx, 1);
+} else if (this.selectedValues.length < 3) {
+this.selectedValues.push(id);
+}
+},
+
+handlePhoto(event) {
+const file = event.target.files[0];
+if (file) {
+const reader = new FileReader();
+reader.onload = (e) => {
+this.uploadedPhoto = e.target.result;
+};
+reader.readAsDataURL(file);
+}
+},
+
+setSchedule(day, valueId) {
+if (this.schedule[day] === valueId) {
+delete this.schedule[day];
+} else {
+this.schedule[day] = valueId;
+}
+this.schedule = { ...this.schedule };
+localStorage.setItem('bvsc_schedule', JSON.stringify(this.schedule));
+},
+
+getTodayValue() {
+const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const today = days[new Date().getDay()];
+return this.schedule[today] || null;
+},
+
+useScheduledValue() {
+const val = this.getTodayValue();
+if (val) {
+this.selectedValues = [val];
+this.currentTab = 'create';
+}
+},
+
+async callAI(prompt, retries = 3) {
+const startTime = Date.now();
+for (let attempt = 0; attempt < retries; attempt++) {
+try {
+const res = await fetch('https://16504442930.work/run_prompt', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+alias: 'genericAI',
+params: { prompt }
+})
+});
+const data = await res.json();
+const elapsed = Date.now() - startTime;
+
+// Track tokens and time
+window.aiTotalInputTokens += (data.input_tokens || 0);
+window.aiTotalOutputTokens += (data.output_tokens || 0);
+window.aiTotalTime += elapsed;
+window.aiTimeByAlias['genericAI'] = (window.aiTimeByAlias['genericAI'] || 0) + elapsed;
+
+if (data.error) {
+if (attempt < retries - 1) continue;
+const errMsg = await this.formatError(data);
+throw new Error(errMsg);
+}
+return data;
+} catch (err) {
+if (attempt >= retries - 1) {
+throw err;
+}
+}
+}
+},
+
+async generateImage(prompt, retries = 3) {
+const startTime = Date.now();
+for (let attempt = 0; attempt < retries; attempt++) {
+try {
+const res = await fetch('https://16504442930.work/run_prompt', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+alias: 'imageGen',
+params: { prompt }
+})
+});
+const data = await res.json();
+const elapsed = Date.now() - startTime;
+
+window.aiTotalInputTokens += (data.input_tokens || 0);
+window.aiTotalOutputTokens += (data.output_tokens || 0);
+window.aiTotalTime += elapsed;
+window.aiTimeByAlias['imageGen'] = (window.aiTimeByAlias['imageGen'] || 0) + elapsed;
+
+if (data.error) {
+if (attempt < retries - 1) continue;
+return null;
+}
+return data.data;
+} catch (err) {
+if (attempt >= retries - 1) return null;
+}
+}
+return null;
+},
+
+async saveImage(base64) {
+const key = 'bvsc_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+try {
+await fetch('https://16504442930.work/write', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ key, value: base64 })
+});
+return `https://16504442930.work/serve_image?key=${key}`;
+} catch {
+return null;
+}
+},
+
+async formatError(apiResponse) {
+try {
+const data = await this.callAI(`You are a friendly error message formatter for a children's bedtime story app used by parents. Reformat this error into a user-friendly message that empowers the parent to fix it. Include the full original error details.
+
+Original error: ${JSON.stringify(apiResponse)}
+
+Return a JSON object with this exact structure:
+{
+  "friendlyMessage": "string - a warm, helpful error message for the parent"
+}`, 1);
+return data.friendlyMessage || 'Something went wrong. Please try again!';
+} catch {
+return 'Oops! Something unexpected happened. Please try again in a moment. 💛';
+}
+},
+
+async generateStory() {
+if (this.selectedValues.length === 0) return;
+
+this.isGenerating = true;
+this.loadingMessage = 'Weaving a magical tale...';
+
+const valueLabels = this.selectedValues.map(id => this.availableValues.find(v => v.id === id)?.label).join(', ');
+const valueEmojis = this.selectedValues.map(id => this.availableValues.find(v => v.id === id)?.emoji).join(' ');
+
+const vocabGuide = {
+'1': 'Use extremely simple words (max 3 syllables), very short sentences (5-8 words), lots of repetition, onomatopoeia, and sensory words. Story should be 100-150 words.',
+'2': 'Use simple words, short sentences (6-10 words), some repetition, simple emotions. Story should be 150-200 words.',
+'3': 'Use age-appropriate vocabulary, sentences of 8-12 words, introduce simple cause-and-effect, basic emotions and motivations. Story should be 200-300 words.',
+'4': 'Use richer vocabulary with context clues, varied sentence lengths, introduce simple moral dilemmas and character growth. Story should be 250-350 words.',
+'5': 'Use diverse vocabulary, longer narrative arcs, characters with clear motivations, gentle moral lessons with discussion points. Story should be 300-400 words.'
+};
+
+const ageGuide = vocabGuide[this.childProfile.age] || vocabGuide['3'];
+
+try {
+const storyPrompt = `You are an expert children's story author specializing in value-driven bedtime stories for toddlers. Create a personalized bedtime story with these specifications:
+
+CHILD DETAILS:
+- Name: ${this.childProfile.name}
+- Age: ${this.childProfile.age} years old
+- Favorite things: ${this.childProfile.favorites || 'animals, colors, nature'}
+- Family members: ${this.childProfile.family || 'loving family'}
+
+VALUES TO TEACH: ${valueLabels}
+STORY MOOD: ${this.selectedMood}
+${this.todayEvent ? `TODAY'S REAL EVENT TO INCORPORATE: ${this.todayEvent}` : ''}
+
+VOCABULARY AND COMPLEXITY GUIDE:
+${ageGuide}
+
+REQUIREMENTS:
+1. The child (${this.childProfile.name}) MUST be the main character
+2. Naturally weave in the values (${valueLabels}) through actions and consequences, NOT lecturing
+3. Include the child's favorite things where natural
+4. If a real event was given, weave it into the story creatively
+5. End with a warm, sleepy, cozy conclusion that encourages sleep
+6. Use a ${this.selectedMood} tone throughout
+7. Include family members where appropriate
+
+Return a JSON object with this EXACT structure:
+{
+  "title": "string - a creative, charming title for the story (include an emoji)",
+  "story": "string - the complete bedtime story text with paragraph breaks using newline characters",
+  "illustrationPrompt": "string - a detailed prompt to generate a warm, child-friendly watercolor illustration for this story, describing the key scene, characters, and setting in detail, style should be soft watercolor children's book illustration",
+  "moralSummary": "string - a one-sentence summary of the moral/value lesson for parents"
+}`;
+
+this.loadingMessage = 'Writing your story... ✍️';
+const storyData = await this.callAI(storyPrompt);
+
+if (!storyData || !storyData.title) {
+throw new Error('Story generation failed');
+}
+
+// Generate illustration
+this.loadingMessage = 'Painting the illustrations... 🎨';
+let illustrationUrl = null;
+
+try {
+const imgPrompt = `Soft, warm, dreamy watercolor children's book illustration. ${storyData.illustrationPrompt}. Gentle pastel colors, cozy nighttime atmosphere with stars and moonlight. Safe and sweet for toddlers. No text or words in the image.`;
+const base64 = await this.generateImage(imgPrompt);
+if (base64) {
+illustrationUrl = await this.saveImage(base64);
+}
+} catch (e) {
+console.log('Illustration failed, continuing without it');
+}
+
+const newStory = {
+id: Date.now().toString(),
+title: storyData.title,
+story: storyData.story,
+values: [...this.selectedValues],
+mood: this.selectedMood,
+moralSummary: storyData.moralSummary || '',
+illustrationUrl: illustrationUrl,
+event: this.todayEvent,
+createdAt: new Date().toISOString()
+};
+
+this.stories.unshift(newStory);
+this.saveStories();
+
+this.isGenerating = false;
+this.viewingStory = newStory;
+
+// Reset form
+this.selectedValues = [];
+this.todayEvent = '';
+this.uploadedPhoto = null;
+
+this.showSuccess('Story created! Sweet dreams tonight! 🌙');
+
+} catch (err) {
+this.isGenerating = false;
+this.errorMessage = err.message || 'Something went wrong creating the story. Please try again! 💛';
+setTimeout(() => this.errorMessage = '', 6000);
+}
+},
+
+filteredStories() {
+if (!this.libraryFilter) return this.stories;
+return this.stories.filter(s => s.values.includes(this.libraryFilter));
+},
+
+deleteStory(id) {
+if (confirm('Delete this story?')) {
+this.stories = this.stories.filter(s => s.id !== id);
+this.saveStories();
+}
+},
+
+getValueCount(valueId) {
+const thirtyDaysAgo = new Date();
+thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+return this.stories.filter(s =>
+s.values.includes(valueId) &&
+new Date(s.createdAt) > thirtyDaysAgo
+).length;
+},
+
+uniqueValues() {
+const vals = new Set();
+this.stories.forEach(s => s.values.forEach(v => vals.add(v)));
+return vals.size;
+},
+
+streakDays() {
+if (this.stories.length === 0) return 0;
+const dates = [...new Set(this.stories.map(s => new Date(s.createdAt).toDateString()))].sort((a, b) => new Date(b) - new Date(a));
+let streak = 0;
+let check = new Date();
+check.setHours(0, 0, 0, 0);
+
+for (let i = 0; i < dates.length; i++) {
+const d = new Date(dates[i]);
+d.setHours(0, 0, 0, 0);
+const diff = Math.round((check - d) / (1000 * 60 * 60 * 24));
+if (diff <= 1) {
+streak++;
+check = d;
+} else {
+break;
+}
+}
+return streak;
+},
+
+topValue() {
+if (this.stories.length === 0) return '—';
+const counts = {};
+this.stories.forEach(s => s.values.forEach(v => { counts[v] = (counts[v] || 0) + 1; }));
+const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+if (!top) return '—';
+const v = this.availableValues.find(av => av.id === top[0]);
+return v ? v.emoji : '—';
+},
+
+showSuccess(msg) {
+this.successMessage = msg;
+setTimeout(() => this.successMessage = '', 3000);
+},
+
+resetApp() {
+if (confirm('This will delete all stories and settings. Are you sure?')) {
+localStorage.removeItem('bvsc_profile');
+localStorage.removeItem('bvsc_stories');
+localStorage.removeItem('bvsc_schedule');
+this.stories = [];
+this.schedule = {};
+this.childProfile = { name: '', age: '', favorites: '', family: '' };
+this.showOnboarding = true;
+this.currentTab = 'create';
+}
+}
+};
+}
+</script>
+</body>
+</html>
